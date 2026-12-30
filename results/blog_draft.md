@@ -1,6 +1,6 @@
 # Benchmarking Blood vs. Rust and Python on an 8 GB Laptop
 
-I wanted to see how Blood (`anomalyco/blood`, pre-alpha `0.0.26`) holds up against Python (`3.14.4` via `uv`) and Rust (`1.101.0` via `cargo`) on real CLI workloads, not toy Fibonacci loops. I ran everything on an HP Victus with 8 GB RAM inside WSL2 Ubuntu, and I kept a raw log of every compiler error and friction point along the way.
+I wanted to see how Blood (`anomalyco/blood`, pre-alpha `0.0.26`) holds up against Python (`3.14.4` via `uv`) and Rust (`1.101.0` via `cargo`) on real CLI workloads, not toy Fibonacci loops. Rust is the obvious systems baseline here. Python is included mostly as a contrast (and partly as a joke) to show what a compiled systems language actually buys you over an interpreted scripting baseline, and to keep us honest when a workload turns out to be disk-bound anyway. I ran everything on an HP Victus with 8 GB RAM inside WSL2 Ubuntu, and I kept a raw log of every compiler error and friction point along the way.
 
 Two questions drove the test:
 
