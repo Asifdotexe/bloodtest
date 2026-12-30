@@ -117,6 +117,7 @@ Its main rough edge right now is `blood check` latency (`5.8s`) and memory usage
 
 ## Links and resources
 
+* Published post: [sayyedasif.com/journals/benchmarking-rust-vs-blood-vs-python](https://sayyedasif.com/journals/benchmarking-rust-vs-blood-vs-python/)
 * Benchmark repository: [github.com/Asifdotexe/bloodtest](https://github.com/Asifdotexe/bloodtest)
 * Blood: [blood-lang.org](https://blood-lang.org/) | [github.com/anomalyco/blood](https://github.com/anomalyco/blood)
 * Rust and Cargo: [rust-lang.org](https://www.rust-lang.org/)

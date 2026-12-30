@@ -2,6 +2,8 @@
 
 Tests Python (`uv`), Rust (`cargo`), and Blood (`anomalyco/blood`) on the same CLI tasks to compare speed, memory, binary size, and how easily an AI coding agent builds and fixes code in each.
 
+Write-up: [Benchmarking Rust vs. Blood vs. Python](https://sayyedasif.com/journals/benchmarking-rust-vs-blood-vs-python/)
+
 ## Target environment
 
 * OS: Windows 11 + WSL (Ubuntu)
