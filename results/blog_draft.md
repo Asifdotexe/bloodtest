@@ -18,6 +18,8 @@ Every language implementation used the same CLI flags and had to pass 105 random
 
 ## Runtime and memory results
 
+![Execution wall time by task](charts/runtime_comparison.png)
+
 All measurements are medians over 5 timed runs after 1 warmup run, with peak RSS captured via `/usr/bin/time -v`:
 
 | Task | Language | Median (ms) | Speedup vs Python | Peak RSS (MB) | Binary / Env (MB) | LOC |
@@ -37,7 +39,11 @@ Two things stood out immediately:
 * **Memory footprint and binary size:** Blood's peak RSS matched or beat Rust on every task (`2.16 MB` on a `100.74 MiB` log stream, `2.02 MB` on `textscan`, `13.31 MB` on `montecarlo`). Blood's release binaries (`0.24-0.29 MB`) were also slightly smaller than LTO-stripped Rust binaries (`0.31-0.32 MB`).
 * **Where the I/O wall sits:** On CPU-bound `montecarlo`, Rust hit `57.3x` over Python and Blood hit `18.2x`. On `logagg` and `textscan`, both languages hit the WSL2 9P filesystem bridge ceiling under `/mnt/c/`, because opening `2,000` files or streaming `100 MB` across 9P dominates execution time.
 
+![Peak RSS memory and artifact size](charts/memory_and_binary.png)
+
 ## The edit-check-test loop
+
+![T4 developer feedback loop on logagg](charts/t4_edit_check_test.png)
 
 | Language | Cold build (ms) | Incremental check (ms) | Test re-run (ms) |
 | --- | ---: | ---: | ---: |
