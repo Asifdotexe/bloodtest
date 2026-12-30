@@ -221,3 +221,21 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+AGENTS.md
+JOURNAL.md
+
+# Rust
+target/
+
+# Blood
+*.blood.out
+# (add whatever build/cache dir `blood build` outputs)
+
+# Generated benchmark data (~100 MB+)
+data/logs.ndjson
+data/docs/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+PRD.md
