@@ -1,0 +1,134 @@
+namespace montecarlo
+
+struct SplitMix64 {
+    state: u64,
+}
+
+@overflow(wrap)
+fn next_u64(mut rng: SplitMix64) -> u64 {
+    rng.state = rng.state + 11400714819323198485
+    let z = rng.state
+    z = (z ^ (z >> 30)) * 13787848793156543929
+    z = (z ^ (z >> 27)) * 10723151780598845931
+    z ^ (z >> 31)
+}
+
+fn next_f64(mut rng: SplitMix64) -> f64 {
+    let inv_2_53 = 1.0 / 9007199254740992.0
+    (next_u64(mut rng) >> 11).to_f64() * inv_2_53
+}
+
+fn push_fixed6(mut out: std.bytes.Bytes, x: f64) {
+    let scaled = std.f64.round(x * 1000000.0).to_u64()
+    let whole = scaled / 1000000
+    let frac = scaled % 1000000
+    out.push_u64(whole)
+    out.push_byte(46)
+    if frac < 100000 { out.push_byte(48) }
+    if frac < 10000 { out.push_byte(48) }
+    if frac < 1000 { out.push_byte(48) }
+    if frac < 100 { out.push_byte(48) }
+    if frac < 10 { out.push_byte(48) }
+    out.push_u64(frac)
+}
+
+pub fn run_montecarlo(trials: u64, seed: u64) -> str fails { std.Malformed } {
+    if trials == 0 {
+        return "{\"trials\":0,\"mean\":0.0,\"var_95\":0.0,\"tvar_99\":0.0}"
+    }
+
+    let rng = SplitMix64 { state: seed }
+    let non_zero = std.Vec.with_capacity<f64>(trials / 6)
+    let zero_count: u64 = 0
+    let total_sum: f64 = 0.0
+
+    let i: u64 = 0
+    while i < trials {
+        let u1 = next_f64(mut rng)
+        if u1 < 0.15 {
+            let events = 1 + (u1 / 0.05).to_u64()
+            let loss: f64 = 0.0
+            let e: u64 = 0
+            while e < events {
+                let u2 = next_f64(mut rng)
+                loss = loss + 1000.0 / (1.0 - 0.98 * u2)
+                e = e + 1
+            }
+            non_zero.push(loss)
+            total_sum = total_sum + loss
+        } else {
+            zero_count = zero_count + 1
+        }
+        i = i + 1
+    }
+
+    non_zero.sort_by(|a: f64, b: f64| -> std.Ordering {
+        if a < b { return std.Ordering.Less }
+        if a > b { return std.Ordering.Greater }
+        std.Ordering.Equal
+    })
+
+    let mean = total_sum / trials.to_f64()
+    let idx_95 = (95 * trials) / 100
+    let var_95 = if idx_95 < zero_count {
+        0.0
+    } else {
+        non_zero[idx_95 - zero_count]
+    }
+
+    let idx_99 = (99 * trials) / 100
+    let tail_count = trials - idx_99
+    let start_nz = if idx_99 > zero_count { idx_99 - zero_count } else { 0 }
+    let tail_sum: f64 = 0.0
+    let j = start_nz
+    while j < non_zero.len() {
+        tail_sum = tail_sum + non_zero[j]
+        j = j + 1
+    }
+    let tvar_99 = if tail_count > 0 { tail_sum / tail_count.to_f64() } else { 0.0 }
+
+    let out = std.bytes.Bytes.with_capacity(128)
+    out.push_str("{\"trials\":")
+    out.push_u64(trials)
+    out.push_str(",\"mean\":")
+    push_fixed6(mut out, mean)
+    out.push_str(",\"var_95\":")
+    push_fixed6(mut out, var_95)
+    out.push_str(",\"tvar_99\":")
+    push_fixed6(mut out, tvar_99)
+    out.push_str("}")
+    out.to_str()?
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let trials: u64 = 5000000
+        let seed: u64 = 42
+        let i: u64 = 0
+        while i < args.len() {
+            if args[i] == "--trials" && i + 1 < args.len() {
+                trials = std.num.parse_u64(args[i + 1])?
+                i = i + 2
+            } else if args[i] == "--seed" && i + 1 < args.len() {
+                seed = std.num.parse_u64(args[i + 1])?
+                i = i + 2
+            } else {
+                i = i + 1
+            }
+        }
+        let json_out = run_montecarlo(trials, seed)?
+        let out_bytes = std.bytes.Bytes.with_capacity(json_out.len() + 1)
+        out_bytes.push_str(json_out)
+        out_bytes.push_byte(10)
+        std.sys.Stdio.write_out(out_bytes.view_of())?
+    }
+}
+
+test "montecarlo zero and seeded" {
+    let z = run_montecarlo(0, 42)?
+    assert z == "{\"trials\":0,\"mean\":0.0,\"var_95\":0.0,\"tvar_99\":0.0}"
+    let s1 = run_montecarlo(1000, 42)?
+    let s2 = run_montecarlo(1000, 42)?
+    assert s1 == s2
+}

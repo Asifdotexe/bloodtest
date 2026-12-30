@@ -1,0 +1,309 @@
+namespace logagg
+
+@derive(Copy)
+struct EndpointCount {
+    count: u64,
+    idx: u64,
+}
+
+fn is_ws(b: u8) -> bool {
+    b == 32 || b == 9 || b == 13 || b == 10
+}
+
+fn skip_ws(bytes: [u8], start: u64) -> u64 {
+    let i = start
+    while i < bytes.len() && is_ws(bytes[i]) {
+        i = i + 1
+    }
+    i
+}
+
+fn hex_val(b: u8) -> u64 fails { std.Malformed } {
+    if b >= 48 && b <= 57 { return (b - 48).to_u64() }
+    if b >= 65 && b <= 70 { return (b - 55).to_u64() }
+    if b >= 97 && b <= 102 { return (b - 87).to_u64() }
+    fail std.Malformed { at: 0 }
+}
+
+fn parse_json_str(bytes: [u8], start: u64) -> (str, u64) fails { std.Malformed } {
+    if start >= bytes.len() || bytes[start] != 34 {
+        fail std.Malformed { at: start }
+    }
+    let i = start + 1
+    let out = std.bytes.Bytes.new()
+    let chunk_start = i
+    while i < bytes.len() {
+        let b = bytes[i]
+        if b == 34 {
+            if i > chunk_start {
+                out.push_bytes(bytes[chunk_start..i])
+            }
+            let s = out.to_str()?
+            return (s, i + 1)
+        }
+        if b == 92 {
+            if i > chunk_start {
+                out.push_bytes(bytes[chunk_start..i])
+            }
+            i = i + 1
+            if i >= bytes.len() { fail std.Malformed { at: i } }
+            let esc = bytes[i]
+            if esc == 34 { out.push_byte(34) }
+            else if esc == 92 { out.push_byte(92) }
+            else if esc == 47 { out.push_byte(47) }
+            else if esc == 98 { out.push_byte(8) }
+            else if esc == 102 { out.push_byte(12) }
+            else if esc == 110 { out.push_byte(10) }
+            else if esc == 114 { out.push_byte(13) }
+            else if esc == 116 { out.push_byte(9) }
+            else if esc == 117 {
+                if i + 4 >= bytes.len() { fail std.Malformed { at: i } }
+                let code = (hex_val(bytes[i + 1])? << 12)
+                    | (hex_val(bytes[i + 2])? << 8)
+                    | (hex_val(bytes[i + 3])? << 4)
+                    | hex_val(bytes[i + 4])?
+                // ASCII fast path for \u00xx
+                if code < 128 {
+                    out.push_byte(code.to_u8())
+                } else {
+                    fail std.Malformed { at: i }
+                }
+                i = i + 4
+            } else {
+                fail std.Malformed { at: i }
+            }
+            i = i + 1
+            chunk_start = i
+            continue
+        }
+        i = i + 1
+    }
+    fail std.Malformed { at: start }
+}
+
+fn skip_json_value(bytes: [u8], start: u64) -> u64 fails { std.Malformed } {
+    let i = skip_ws(bytes, start)
+    if i >= bytes.len() { fail std.Malformed { at: i } }
+    let b = bytes[i]
+    if b == 34 {
+        let j = i + 1
+        while j < bytes.len() {
+            if bytes[j] == 34 { return j + 1 }
+            if bytes[j] == 92 { j = j + 2 } else { j = j + 1 }
+        }
+        fail std.Malformed { at: i }
+    }
+    if b == 123 || b == 91 {
+        let depth: u64 = 0
+        let j = i
+        let in_str = false
+        while j < bytes.len() {
+            let c = bytes[j]
+            if in_str {
+                if c == 92 {
+                    j = j + 2
+                    continue
+                }
+                if c == 34 { in_str = false }
+            } else {
+                if c == 34 { in_str = true }
+                else if c == 123 || c == 91 { depth = depth + 1 }
+                else if c == 125 || c == 93 {
+                    depth = depth - 1
+                    if depth == 0 { return j + 1 }
+                }
+            }
+            j = j + 1
+        }
+        fail std.Malformed { at: i }
+    }
+    let j = i
+    while j < bytes.len() {
+        let c = bytes[j]
+        if c == 44 || c == 125 || c == 93 || is_ws(c) {
+            return j
+        }
+        j = j + 1
+    }
+    j
+}
+
+fn parse_status_endpoint(line: [u8]) -> (i64, str) fails { std.Malformed, std.Overflow } {
+    let i = skip_ws(line, 0)
+    if i >= line.len() || line[i] != 123 { fail std.Malformed { at: i } }
+    i = i + 1
+    let has_status = false
+    let status: i64 = 0
+    let has_endpoint = false
+    let endpoint = ""
+
+    while true {
+        i = skip_ws(line, i)
+        if i >= line.len() { fail std.Malformed { at: i } }
+        if line[i] == 125 { break }
+
+        let (key, next_i) = parse_json_str(line, i)?
+        i = skip_ws(line, next_i)
+        if i >= line.len() || line[i] != 58 { fail std.Malformed { at: i } }
+        i = skip_ws(line, i + 1)
+
+        if key == "status" {
+            let end = skip_json_value(line, i)?
+            let raw = std.text.from_utf8_slice(line[i..end])?.trim()
+            status = std.num.parse_i64(raw)?
+            has_status = true
+            i = end
+        } else if key == "endpoint" {
+            let (val, end) = parse_json_str(line, i)?
+            endpoint = val
+            has_endpoint = true
+            i = end
+        } else {
+            i = skip_json_value(line, i)?
+        }
+
+        i = skip_ws(line, i)
+        if i >= line.len() { fail std.Malformed { at: i } }
+        if line[i] == 44 {
+            i = i + 1
+        } else if line[i] == 125 {
+            break
+        } else {
+            fail std.Malformed { at: i }
+        }
+    }
+
+    if !has_status || !has_endpoint {
+        fail std.Malformed { at: 0 }
+    }
+    (status, endpoint)
+}
+
+fn process_line(
+    line: [u8],
+    mut total_errors: u64,
+    mut counts: std.Map<str, u64>,
+) fails { std.Malformed, std.Overflow } {
+    let start: u64 = 0
+    while start < line.len() && is_ws(line[start]) {
+        start = start + 1
+    }
+    if start == line.len() { return }
+    let end = line.len()
+    while end > start && is_ws(line[end - 1]) {
+        end = end - 1
+    }
+    let trimmed = line[start..end]
+    let (status, endpoint) = parse_status_endpoint(trimmed)?
+    if status >= 400 {
+        total_errors = total_errors + 1
+        let prev = counts.lookup(endpoint) ?? 0
+        counts.insert(move endpoint, prev + 1)
+    }
+}
+
+pub fn run_logagg(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let fd = std.sys.Fs.open(path, std.sys.OpenHow.Read)?
+    defer { let _ = try std.sys.Fs.close(move fd) }
+    let total_errors: u64 = 0
+    let counts = std.Map.new<str, u64>()
+    let chunk = std.bytes.Bytes.with_capacity(262144)
+    let line_buf = std.bytes.Bytes.with_capacity(1024)
+
+    while true {
+        chunk.clear()
+        let n = std.sys.Fs.read_some(fd, mut chunk)?
+        if n == 0 { break }
+        let data = chunk.view_of()
+        let i: u64 = 0
+        while i < data.len() {
+            let b = data[i]
+            if b == 10 {
+                process_line(line_buf.view_of(), mut total_errors, mut counts)?
+                line_buf.clear()
+            } else {
+                line_buf.push_byte(b)
+            }
+            i = i + 1
+        }
+    }
+    if !line_buf.is_empty() {
+        process_line(line_buf.view_of(), mut total_errors, mut counts)?
+    }
+
+    let keys = counts.keys_view()
+    let entries = std.Vec.with_capacity<EndpointCount>(keys.len())
+    let k: u64 = 0
+    while k < keys.len() {
+        let ep = keys[k]
+        let cnt = counts.lookup(ep) ?? 0
+        entries.push(EndpointCount { count: cnt, idx: k })
+        k = k + 1
+    }
+
+    entries.sort_by(|a: EndpointCount, b: EndpointCount| -> std.Ordering {
+        if a.count > b.count { return std.Ordering.Less }
+        if a.count < b.count { return std.Ordering.Greater }
+        let ea = keys[a.idx]
+        let eb = keys[b.idx]
+        if ea < eb { return std.Ordering.Less }
+        if ea > eb { return std.Ordering.Greater }
+        std.Ordering.Equal
+    })
+
+    let limit = if entries.len() < 20 { entries.len() } else { 20 }
+    let out = std.bytes.Bytes.with_capacity(1024)
+    out.push_str("{\"total_errors\":")
+    out.push_u64(total_errors)
+    out.push_str(",\"top_endpoints\":[")
+
+    let j: u64 = 0
+    let json_opts = std.json.PutStrOptions { escape_del: false, escape_non_ascii: false }
+    while j < limit {
+        if j > 0 { out.push_str(",") }
+        let e = entries[j]
+        out.push_str("{\"endpoint\":")
+        std.json.push_str_with(mut out, keys[e.idx], json_opts)
+        out.push_str(",\"count\":")
+        out.push_u64(e.count)
+        out.push_str("}")
+        j = j + 1
+    }
+    out.push_str("]}")
+    out.to_str()?
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let input_path = ""
+        let i: u64 = 0
+        while i < args.len() {
+            if args[i] == "--input" && i + 1 < args.len() {
+                input_path = args[i + 1]
+                i = i + 2
+            } else {
+                i = i + 1
+            }
+        }
+        if input_path.is_empty() {
+            std.sys.Stdio.eprintln("usage: logagg --input <path>")
+            return
+        }
+        let json_out = run_logagg(input_path)?
+        let out_bytes = std.bytes.Bytes.with_capacity(json_out.len() + 1)
+        out_bytes.push_str(json_out)
+        out_bytes.push_byte(10)
+        std.sys.Stdio.write_out(out_bytes.view_of())?
+    }
+}
+
+test "logagg with MemFs" {
+    provide { std.sys.MemFs } {
+        let sample = "{\"endpoint\":\"/b\",\"status\":399}\n{\"endpoint\":\"/b\",\"status\":400}\n{\"endpoint\":\"/a\",\"status\":500}\n{\"endpoint\":\"/c\\\"q\",\"status\":404,\"extra\":{\"nested\":[1,2]}}\n"
+        std.sys.write_text("/test.ndjson", sample)?
+        let got = run_logagg("/test.ndjson")?
+        let want = "{\"total_errors\":3,\"top_endpoints\":[{\"endpoint\":\"/a\",\"count\":1},{\"endpoint\":\"/b\",\"count\":1},{\"endpoint\":\"/c\\\"q\",\"count\":1}]}"
+        assert got == want
+    }
+}

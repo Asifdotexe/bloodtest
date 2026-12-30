@@ -1,0 +1,1 @@
+Package { name: "textscan", entry: "textscan.main" }

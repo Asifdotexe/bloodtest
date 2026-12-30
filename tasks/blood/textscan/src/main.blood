@@ -1,0 +1,203 @@
+namespace textscan
+
+fn is_upper_alnum(b: u8) -> bool {
+    (b >= 48 && b <= 57) || (b >= 65 && b <= 90)
+}
+
+fn is_alnum(b: u8) -> bool {
+    (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+}
+
+fn scan_line(bytes: [u8], mut count_a: u64, mut count_b: u64, mut count_c: u64) {
+    let i: u64 = 0
+    let n = bytes.len()
+    while i < n {
+        if i + 20 <= n
+            && bytes[i] == 65
+            && bytes[i + 1] == 75
+            && bytes[i + 2] == 73
+            && bytes[i + 3] == 65
+        {
+            let ok = true
+            let k: u64 = 4
+            while k < 20 {
+                if !is_upper_alnum(bytes[i + k]) {
+                    ok = false
+                    break
+                }
+                k = k + 1
+            }
+            if ok {
+                count_a = count_a + 1
+                i = i + 20
+                continue
+            }
+        }
+        if i + 32 <= n
+            && bytes[i] == 115
+            && bytes[i + 1] == 107
+            && bytes[i + 2] == 45
+            && bytes[i + 3] == 108
+            && bytes[i + 4] == 105
+            && bytes[i + 5] == 118
+            && bytes[i + 6] == 101
+            && bytes[i + 7] == 45
+        {
+            let ok = true
+            let k: u64 = 8
+            while k < 32 {
+                if !is_alnum(bytes[i + k]) {
+                    ok = false
+                    break
+                }
+                k = k + 1
+            }
+            if ok {
+                count_b = count_b + 1
+                i = i + 32
+                continue
+            }
+        }
+        if i + 40 <= n
+            && bytes[i] == 103
+            && bytes[i + 1] == 104
+            && bytes[i + 2] == 112
+            && bytes[i + 3] == 95
+        {
+            let ok = true
+            let k: u64 = 4
+            while k < 40 {
+                if !is_alnum(bytes[i + k]) {
+                    ok = false
+                    break
+                }
+                k = k + 1
+            }
+            if ok {
+                count_c = count_c + 1
+                i = i + 40
+                continue
+            }
+        }
+        i = i + 1
+    }
+}
+
+fn scan_file(
+    path: str,
+    mut count_a: u64,
+    mut count_b: u64,
+    mut count_c: u64,
+    mut chunk: std.bytes.Bytes,
+    mut line_buf: std.bytes.Bytes,
+) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, std.sys.OpenHow.Read)?
+    defer { let _ = try std.sys.Fs.close(move fd) }
+    line_buf.clear()
+
+    while true {
+        chunk.clear()
+        let n = std.sys.Fs.read_some(fd, mut chunk)?
+        if n == 0 { break }
+        let data = chunk.view_of()
+        let i: u64 = 0
+        while i < data.len() {
+            let b = data[i]
+            if b == 10 {
+                scan_line(line_buf.view_of(), mut count_a, mut count_b, mut count_c)
+                line_buf.clear()
+            } else {
+                line_buf.push_byte(b)
+            }
+            i = i + 1
+        }
+    }
+    if !line_buf.is_empty() {
+        scan_line(line_buf.view_of(), mut count_a, mut count_b, mut count_c)
+    }
+}
+
+fn walk_dir(
+    dir: str,
+    mut files: u64,
+    mut count_a: u64,
+    mut count_b: u64,
+    mut count_c: u64,
+    mut chunk: std.bytes.Bytes,
+    mut line_buf: std.bytes.Bytes,
+) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let entries = std.sys.Fs.list(dir)?
+    let i: u64 = 0
+    while i < entries.len() {
+        let e = entries[i]
+        let full = std.path.join(dir, e.name)
+        if e.kind == std.sys.FileKind.Dir {
+            walk_dir(full, mut files, mut count_a, mut count_b, mut count_c, mut chunk, mut line_buf)?
+        } else if e.kind == std.sys.FileKind.File && e.name.ends_with(".md") {
+            files = files + 1
+            scan_file(full, mut count_a, mut count_b, mut count_c, mut chunk, mut line_buf)?
+        }
+        i = i + 1
+    }
+}
+
+pub fn run_textscan(root_dir: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let files: u64 = 0
+    let count_a: u64 = 0
+    let count_b: u64 = 0
+    let count_c: u64 = 0
+    let chunk = std.bytes.Bytes.with_capacity(65536)
+    let line_buf = std.bytes.Bytes.with_capacity(4096)
+
+    walk_dir(root_dir, mut files, mut count_a, mut count_b, mut count_c, mut chunk, mut line_buf)?
+
+    let out = std.bytes.Bytes.with_capacity(128)
+    out.push_str("{\"files_scanned\":")
+    out.push_u64(files)
+    out.push_str(",\"matches\":{\"rule_a\":")
+    out.push_u64(count_a)
+    out.push_str(",\"rule_b\":")
+    out.push_u64(count_b)
+    out.push_str(",\"rule_c\":")
+    out.push_u64(count_c)
+    out.push_str("}}")
+    out.to_str()?
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let dir_path = ""
+        let i: u64 = 0
+        while i < args.len() {
+            if args[i] == "--dir" && i + 1 < args.len() {
+                dir_path = args[i + 1]
+                i = i + 2
+            } else {
+                i = i + 1
+            }
+        }
+        if dir_path.is_empty() {
+            std.sys.Stdio.eprintln("usage: textscan --dir <path>")
+            return
+        }
+        let json_out = run_textscan(dir_path)?
+        let out_bytes = std.bytes.Bytes.with_capacity(json_out.len() + 1)
+        out_bytes.push_str(json_out)
+        out_bytes.push_byte(10)
+        std.sys.Stdio.write_out(out_bytes.view_of())?
+    }
+}
+
+test "textscan with MemFs" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/docs/sub")?
+        std.sys.write_text(
+            "/docs/sub/one.md",
+            "AKIA0123456789ABCDEF sk-live-abcdefghijklmnop12345678 ghp_0123456789abcdefghijklmnopqrstuvwxyz\n",
+        )?
+        std.sys.write_text("/docs/sub/ignore.txt", "AKIA0123456789ABCDEF\n")?
+        let got = run_textscan("/docs")?
+        assert got == "{\"files_scanned\":1,\"matches\":{\"rule_a\":1,\"rule_b\":1,\"rule_c\":1}}"
+    }
+}
