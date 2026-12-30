@@ -2,8 +2,6 @@
 
 Tests Python (`uv`), Rust (`cargo`), and Blood (`anomalyco/blood`) on the same CLI tasks to compare speed, memory, binary size, and how easily an AI coding agent builds and fixes code in each.
 
-See [PRD.md](PRD.md) for the full specification and [AGENTS.md](AGENTS.md) for the coding agent rules.
-
 ## Target environment
 
 * OS: Windows 11 + WSL (Ubuntu)
