@@ -42,4 +42,4 @@ bloodtest/
    ```bash
    uv run scripts/run_bench.py
    ```
-3. Inspect outputs in `results/raw.csv`, `results/summary.md`, and `JOURNAL.md`.
+3. Inspect outputs in `results/raw.csv` and `results/summary.md`
