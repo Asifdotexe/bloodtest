@@ -41,8 +41,21 @@ def plot_runtime(rows: list[dict[str, str]], out_path: Path) -> None:
         "textscan": "textscan (2,000 Markdown files)",
     }
 
-    fig, axes = plt.subplots(1, 3, figsize=(13.5, 4.5), dpi=300)
-    fig.suptitle("Execution Wall Time by Task (Median of 5 Runs, Min-Max Whiskers)", fontsize=13, fontweight="bold", y=0.98)
+    fig, axes = plt.subplots(1, 3, figsize=(13.5, 4.8), dpi=300)
+    fig.suptitle(
+        "Execution Wall Time by Task (Median of 5 Runs, Min-Max Whiskers)",
+        fontsize=13,
+        fontweight="bold",
+        y=0.97,
+    )
+    fig.text(
+        0.5,
+        0.905,
+        "Lower is better  |  Rust and Blood tie on streaming I/O; Rust leads 3.1x over Blood on CPU-bound Monte Carlo",
+        ha="center",
+        fontsize=9.5,
+        color="#444444",
+    )
 
     for ax, task in zip(axes, tasks, strict=True):
         py_vals = [
@@ -112,7 +125,7 @@ def plot_runtime(rows: list[dict[str, str]], out_path: Path) -> None:
                 fontweight="bold" if idx > 0 else "normal",
             )
 
-    fig.tight_layout(rect=[0, 0, 1, 0.93])
+    fig.tight_layout(rect=[0, 0, 1, 0.87])
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=300)
     plt.close(fig)
@@ -127,8 +140,16 @@ def plot_memory_and_artifact(rows: list[dict[str, str]], out_path: Path) -> None
     :type out_path: Path
     """
     tasks = ["logagg", "montecarlo", "textscan"]
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, 4.5), dpi=300, gridspec_kw={"width_ratios": [1.4, 1.0]})
-    fig.suptitle("Memory Discipline and Footprint", fontsize=13, fontweight="bold", y=0.98)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, 4.8), dpi=300, gridspec_kw={"width_ratios": [1.4, 1.0]})
+    fig.suptitle("Memory Discipline and Footprint", fontsize=13, fontweight="bold", y=0.97)
+    fig.text(
+        0.5,
+        0.905,
+        "Lower is better  |  Both Rust and Blood stay under the 16 MB RSS budget with ~0.3 MB binaries",
+        ha="center",
+        fontsize=9.5,
+        color="#444444",
+    )
 
     width = 0.25
     x = list(range(len(tasks)))
@@ -210,7 +231,7 @@ def plot_memory_and_artifact(rows: list[dict[str, str]], out_path: Path) -> None
             fontweight="bold",
         )
 
-    fig.tight_layout(rect=[0, 0, 1, 0.93])
+    fig.tight_layout(rect=[0, 0, 1, 0.87])
     fig.savefig(out_path, dpi=300)
     plt.close(fig)
 
@@ -226,8 +247,16 @@ def plot_t4_loop(rows: list[dict[str, str]], out_path: Path) -> None:
     phases = ["cold_build", "incremental_check", "test_run"]
     phase_labels = ["Cold build / compile", "Incremental check\n(ruff / cargo / blood)", "Test re-run\n(pytest / cargo / blood)"]
 
-    fig, ax = plt.subplots(figsize=(9.5, 4.6), dpi=300)
+    fig, ax = plt.subplots(figsize=(9.5, 4.9), dpi=300)
     fig.suptitle("T4 Developer Feedback Loop on logagg (1-Line Edit)", fontsize=13, fontweight="bold", y=0.97)
+    fig.text(
+        0.5,
+        0.905,
+        "Lower is better  |  blood check is 6.4x slower than cargo check, while blood test beats pytest",
+        ha="center",
+        fontsize=9.5,
+        color="#444444",
+    )
 
     width = 0.25
     x = list(range(len(phases)))
@@ -269,7 +298,7 @@ def plot_t4_loop(rows: list[dict[str, str]], out_path: Path) -> None:
     ax.spines["right"].set_visible(False)
     ax.legend(fontsize=9, frameon=False, loc="upper left")
 
-    fig.tight_layout(rect=[0, 0, 1, 0.92])
+    fig.tight_layout(rect=[0, 0, 1, 0.87])
     fig.savefig(out_path, dpi=300)
     plt.close(fig)
 
