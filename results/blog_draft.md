@@ -1,6 +1,6 @@
 # Benchmarking Blood vs. Rust and Python on an 8 GB Laptop
 
-I wanted to see how Blood (`anomalyco/blood`, pre-alpha `0.0.26`) holds up against Python (`3.14.4` via `uv`) and Rust (`1.101.0` via `cargo`) on real CLI workloads, not toy Fibonacci loops. Rust is the obvious systems baseline here. Python is included mostly as a contrast (and partly as a joke) to show what a compiled systems language actually buys you over an interpreted scripting baseline, and to keep us honest when a workload turns out to be disk-bound anyway. I ran everything on an HP Victus with 8 GB RAM inside WSL2 Ubuntu, and I kept a raw log of every compiler error and friction point along the way.
+I wanted to see how [Blood](https://blood-lang.org/) ([`anomalyco/blood`](https://github.com/anomalyco/blood), pre-alpha `0.0.26`) holds up against [Python](https://www.python.org/) (`3.14.4` via [`uv`](https://docs.astral.sh/uv/)) and [Rust](https://www.rust-lang.org/) (`1.101.0` via `cargo`) on real CLI workloads, not toy Fibonacci loops. Rust is the obvious systems baseline here. Python is included mostly as a contrast (and partly as a joke) to show what a compiled systems language actually buys you over an interpreted scripting baseline, and to keep us honest when a workload turns out to be disk-bound anyway. I ran everything on an HP Victus with 8 GB RAM inside WSL2 Ubuntu, and I kept a raw log of every compiler error and friction point along the way. All source code, datasets scripts, raw CSV measurements, and the unfiltered engineering journal live in the [`Asifdotexe/bloodtest`](https://github.com/Asifdotexe/bloodtest) repository.
 
 Two questions drove the test:
 
@@ -82,3 +82,12 @@ If you are choosing between these three for a real CLI project, the data points 
 Blood `0.0.26` is an early pre-alpha compiler, so it deserves real credit for what already works today: tiny native binaries (`0.24-0.29 MB`), `2 MB` streaming RSS on a `100 MB` dataset, compile-time ownership without lifetime annotations, and a capability system (`needs { std.sys.Fs }` paired with `std.sys.MemFs` in tests) that makes mocking I/O painless. Even for an AI coding agent, `blood guide` and `blood show --sig` made two of the three tasks compile on the first attempt.
 
 Its main rough edge right now is `blood check` latency (`5.8s`) and memory usage (`374 MB` RSS) during tight edit-check loops. Because Blood is still pre-alpha, it will be well worth re-running this exact benchmark suite as the compiler's incremental checker and optimizer mature.
+
+## Links and resources
+
+* Benchmark repository: [github.com/Asifdotexe/bloodtest](https://github.com/Asifdotexe/bloodtest)
+* Blood: [blood-lang.org](https://blood-lang.org/) | [github.com/anomalyco/blood](https://github.com/anomalyco/blood)
+* Rust and Cargo: [rust-lang.org](https://www.rust-lang.org/)
+* Python: [python.org](https://www.python.org/)
+* uv and Ruff: [docs.astral.sh/uv](https://docs.astral.sh/uv/) | [docs.astral.sh/ruff](https://docs.astral.sh/ruff/)
+* pytest: [docs.pytest.org](https://docs.pytest.org/)
