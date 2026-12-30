@@ -51,7 +51,7 @@ def plot_runtime(rows: list[dict[str, str]], out_path: Path) -> None:
     fig.text(
         0.5,
         0.905,
-        "Lower is better  |  Rust and Blood tie on streaming I/O; Rust leads 3.1x over Blood on CPU-bound Monte Carlo",
+        "How fast does each language finish the job? (Lower is better)",
         ha="center",
         fontsize=9.5,
         color="#444444",
@@ -145,7 +145,7 @@ def plot_memory_and_artifact(rows: list[dict[str, str]], out_path: Path) -> None
     fig.text(
         0.5,
         0.905,
-        "Lower is better  |  Both Rust and Blood stay under the 16 MB RSS budget with ~0.3 MB binaries",
+        "How much RAM and disk space does each language use? (Lower is better)",
         ha="center",
         fontsize=9.5,
         color="#444444",
@@ -252,7 +252,7 @@ def plot_t4_loop(rows: list[dict[str, str]], out_path: Path) -> None:
     fig.text(
         0.5,
         0.905,
-        "Lower is better  |  blood check is 6.4x slower than cargo check, while blood test beats pytest",
+        "How fast is the build, check, and test loop after a 1-line edit? (Lower is better)",
         ha="center",
         fontsize=9.5,
         color="#444444",
